@@ -20,6 +20,7 @@ ARCHIVE_URL = os.environ["ARCHIVE_URL"]
 ARCHIVE_FOLDER_ID = os.environ["ARCHIVE_FOLDER_ID"]
 ARCHIVE_API_KEY = os.environ.get("ARCHIVE_API_KEY", "")
 OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
+TG_LOCAL_SERVER = os.environ.get("TG_LOCAL_SERVER", "")
 
 
 async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
@@ -103,6 +104,11 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not file_obj:
         return
 
+    if getattr(file_obj, "file_size", 0) > 100 * 1024 * 1024:
+        logger.warning("File too large (%s bytes), skipping", getattr(file_obj, "file_size", "?"))
+        await context.bot.send_message(chat_id=msg.chat_id, text="⚠️ Размер файла слишком большой (более 100 MB) и не может быть загружен.")
+        return
+
     tg_file = await context.bot.get_file(file_obj.file_id)
     file_bytes = await tg_file.download_as_bytearray()
     filename = unquote(getattr(file_obj, "file_name", None) or tg_file.file_path.split("/")[-1])
@@ -137,6 +143,9 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await context.bot.send_message(chat_id=msg.chat_id, text=f"✓ {filename} saved to archive")
 
 
-app = ApplicationBuilder().token(BOT_TOKEN).build()
+builder = ApplicationBuilder().token(BOT_TOKEN)
+if TG_LOCAL_SERVER:
+    builder = builder.base_url(f"{TG_LOCAL_SERVER}/bot").base_file_url(f"{TG_LOCAL_SERVER}/file/bot")
+app = builder.build()
 app.add_handler(MessageHandler(filters.ChatType.GROUPS, handle_channel_post))
 app.run_polling()
