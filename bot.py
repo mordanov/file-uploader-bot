@@ -1,4 +1,3 @@
-import os
 import base64
 import logging
 import mimetypes
@@ -8,19 +7,21 @@ from telegram import Update
 from telegram.ext import ApplicationBuilder, MessageHandler, filters, ContextTypes
 from dotenv import load_dotenv
 
+from config import load_config
 import voice
 
 load_dotenv()
+CONFIG = load_config()
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger(__name__)
 
-BOT_TOKEN = os.environ["BOT_TOKEN"]
-ARCHIVE_URL = os.environ["ARCHIVE_URL"]
-ARCHIVE_FOLDER_ID = os.environ["ARCHIVE_FOLDER_ID"]
-ARCHIVE_API_KEY = os.environ.get("ARCHIVE_API_KEY", "")
-OPENAI_API_KEY = os.environ.get("OPENAI_API_KEY", "")
-TG_LOCAL_SERVER = os.environ.get("TG_LOCAL_SERVER", "")
+BOT_TOKEN = CONFIG.bot_token
+ARCHIVE_URL = CONFIG.archive_url
+ARCHIVE_FOLDER_ID = CONFIG.archive_folder_id
+ARCHIVE_API_KEY = CONFIG.archive_api_key
+OPENAI_API_KEY = CONFIG.openai_api_key
+TG_LOCAL_SERVER = CONFIG.tg_local_server
 
 
 async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
