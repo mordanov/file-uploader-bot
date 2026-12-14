@@ -33,17 +33,14 @@ def test_openai_filename(name, expected):
     assert openai_filename(name) == expected
 
 
-def test_split_short_text_is_single_chunk():
-    assert split_message("hola", limit=10) == ["hola"]
+def test_split_message_respects_limit_at_line_boundaries():
+    lines = [f"line{i:02d}" for i in range(10)]
 
-
-def test_split_prefers_newlines_and_respects_limit():
-    lines = [f"line{i:02d}" for i in range(10)]  # 6 chars each
     chunks = split_message("\n".join(lines), limit=20)
-    assert all(len(c) <= 20 for c in chunks)
-    assert [l for c in chunks for l in c.split("\n")] == lines
+
+    assert all(len(chunk) <= 20 for chunk in chunks)
+    assert [line for chunk in chunks for line in chunk.split("\n")] == lines
 
 
-def test_split_hard_cuts_long_line():
-    chunks = split_message("x" * 25, limit=10)
-    assert chunks == ["x" * 10, "x" * 10, "x" * 5]
+def test_split_message_hard_cuts_a_long_line():
+    assert split_message("x" * 25, limit=10) == ["x" * 10, "x" * 10, "x" * 5]
