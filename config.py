@@ -161,6 +161,10 @@ def _https_url(values: Mapping[str, str], name: str, default: str) -> str:
     if (
         parsed.scheme != "https"
         or not parsed.hostname
+        or parsed.username is not None
+        or parsed.password is not None
+        or "?" in value
+        or "#" in value
         or any(character.isspace() for character in value)
         or port is not None
         and not 1 <= port <= 65535
