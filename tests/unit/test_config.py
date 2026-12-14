@@ -12,6 +12,7 @@ BASE_ENV = {
     "BOT_TOKEN": "test-bot-token",
     "ARCHIVE_URL": "https://archive.example/upload",
     "ARCHIVE_FOLDER_ID": "5",
+    "ARCHIVE_API_KEY": "test-archive-key",
 }
 
 
@@ -75,6 +76,8 @@ def test_repr_does_not_expose_secrets():
     rendered = repr(load_config(gmail_env()))
 
     assert "test-bot-token" not in rendered
+    assert "test-archive-key" not in rendered
+    assert "test-openai-key" not in rendered
     assert "test-client-secret" not in rendered
     assert "vera-refresh-secret" not in rendered
     assert "tamara-refresh-secret" not in rendered
@@ -87,6 +90,8 @@ def test_repr_does_not_expose_secrets():
         ("GMAIL_ACCOUNTS", "vera,vera"),
         ("GMAIL_ACCOUNTS", "Vera"),
         ("GMAIL_ACCOUNTS", "vera,tamara-two"),
+        ("GMAIL_VERA_EMAIL", "vera.example.test"),
+        ("GMAIL_TAMARA_EMAIL", "tamara@example"),
         ("GMAIL_ENABLED", "sometimes"),
         ("GMAIL_POLL_INTERVAL_SECONDS", "0"),
         ("GMAIL_NOTIFICATION_CHAT_ID", "not-a-chat-id"),
