@@ -53,7 +53,7 @@ async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
         return None
 
 
-MAX_AUDIO_BYTES = 20 * 1024 * 1024  # Bot API download limit
+MAX_FILE_BYTES = 100 * 1024 * 1024
 
 
 async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
@@ -61,8 +61,8 @@ async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
     if not OPENAI_API_KEY:
         await msg.reply_text("⚠️ OPENAI_API_KEY не задан — расшифровка недоступна")
         return
-    if (audio.file_size or 0) > MAX_AUDIO_BYTES:
-        await msg.reply_text("⚠️ Файл больше 20 МБ — Telegram не даёт боту его скачать")
+    if (audio.file_size or 0) > MAX_FILE_BYTES:
+        await msg.reply_text("⚠️ Файл больше 100 МБ и не может быть обработан")
         return
     try:
         tg_file = await context.bot.get_file(audio.file_id)
@@ -104,7 +104,7 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not file_obj:
         return
 
-    if getattr(file_obj, "file_size", 0) > 100 * 1024 * 1024:
+    if getattr(file_obj, "file_size", 0) > MAX_FILE_BYTES:
         logger.warning("File too large (%s bytes), skipping", getattr(file_obj, "file_size", "?"))
         await context.bot.send_message(chat_id=msg.chat_id, text="⚠️ Размер файла слишком большой (более 100 MB) и не может быть загружен.")
         return
@@ -143,9 +143,17 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await context.bot.send_message(chat_id=msg.chat_id, text=f"✓ {filename} saved to archive")
 
 
-builder = ApplicationBuilder().token(BOT_TOKEN)
-if TG_LOCAL_SERVER:
-    builder = builder.base_url(f"{TG_LOCAL_SERVER}/bot").base_file_url(f"{TG_LOCAL_SERVER}/file/bot")
-app = builder.build()
-app.add_handler(MessageHandler(filters.ChatType.GROUPS, handle_channel_post))
-app.run_polling()
+def main():
+    builder = ApplicationBuilder().token(BOT_TOKEN)
+    if TG_LOCAL_SERVER:
+        base_url = TG_LOCAL_SERVER.rstrip("/")
+        builder = builder.base_url(f"{base_url}/bot").base_file_url(f"{base_url}/file/bot")
+    else:
+        logger.warning("TG_LOCAL_SERVER is not set; Telegram Bot API limits downloads to 20 MB")
+    app = builder.build()
+    app.add_handler(MessageHandler(filters.ChatType.GROUPS, handle_channel_post))
+    app.run_polling()
+
+
+if __name__ == "__main__":
+    main()
