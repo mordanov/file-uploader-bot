@@ -216,6 +216,21 @@ async def cmd_gmail_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -
         await update.message.reply_text(f"⚠️ Search failed: {e}")
         return
 
+    pool = context.application.bot_data.get("db_pool")
+    target_lang = None
+    if pool:
+        from db import get_chat_language
+        target_lang = await get_chat_language(pool, update.message.chat_id)
+
+    if target_lang:
+        from openai import AsyncOpenAI
+        from translation import translate
+        client = AsyncOpenAI(api_key=OPENAI_API_KEY)
+        translated = []
+        for result in results:
+            translated.append(await translate(client, CONFIG.openai_model, result, "auto", target_lang))
+        results = translated
+
     for result in results:
         for chunk in _split_text(result):
             await update.message.reply_text(chunk)

@@ -26,21 +26,19 @@ async def translate(
     if not text.strip():
         return text
 
-    source_name = _LANG_NAMES.get(source, source)
     target_name = _LANG_NAMES.get(target, target)
+    if source == "auto":
+        user_prompt = f"Detect the language and translate the following text to {target_name}:\n\n{text}"
+    else:
+        source_name = _LANG_NAMES.get(source, source)
+        user_prompt = f"Translate the following text from {source_name} to {target_name}:\n\n{text}"
 
     try:
         resp = await client.chat.completions.create(
             model=model,
             messages=[
                 {"role": "system", "content": _TRANSLATE_SYSTEM},
-                {
-                    "role": "user",
-                    "content": (
-                        f"Translate the following text from {source_name} to {target_name}:\n\n"
-                        f"{text}"
-                    ),
-                },
+                {"role": "user", "content": user_prompt},
             ],
             max_tokens=4096,
         )
