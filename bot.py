@@ -1,6 +1,8 @@
+import asyncio
 import base64
 import logging
 import mimetypes
+from pathlib import Path
 import aiohttp
 from urllib.parse import unquote
 from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
@@ -70,8 +72,9 @@ async def _download_tg_file(tg_file) -> bytes:
     """Download via aiohttp to avoid httpx encoding ':' as '%3A' in local-server paths."""
     if not TG_LOCAL_SERVER:
         return bytes(await tg_file.download_as_bytearray())
-    # PTB already turned file_path into a full URL on the local server.
     url = tg_file.file_path
+    if url.startswith("/"):  # --local mode: absolute path on the shared volume
+        return await asyncio.to_thread(Path(url).read_bytes)
     async with aiohttp.ClientSession() as session:
         async with session.get(url) as resp:
             if resp.status != 200:
