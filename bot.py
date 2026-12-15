@@ -66,6 +66,17 @@ async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
 MAX_FILE_BYTES = 100 * 1024 * 1024
 
 
+async def _download_tg_file(tg_file) -> bytes:
+    """Download via aiohttp to avoid httpx encoding ':' as '%3A' in local-server paths."""
+    if TG_LOCAL_SERVER:
+        url = f"{TG_LOCAL_SERVER.rstrip('/')}/file/bot{BOT_TOKEN}/{tg_file.file_path}"
+        async with aiohttp.ClientSession() as session:
+            async with session.get(url) as resp:
+                resp.raise_for_status()
+                return await resp.read()
+    return bytes(await tg_file.download_as_bytearray())
+
+
 async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
     """Reply with the Spanish transcript and a cleaned-up Russian translation; audio is not archived."""
     if not OPENAI_API_KEY:
@@ -76,7 +87,7 @@ async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
         return
     try:
         tg_file = await context.bot.get_file(audio.file_id)
-        data = bytes(await tg_file.download_as_bytearray())
+        data = await _download_tg_file(tg_file)
         filename = getattr(audio, "file_name", None) or tg_file.file_path.split("/")[-1]
 
         from openai import AsyncOpenAI
@@ -126,7 +137,7 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
 
     tg_file = await context.bot.get_file(file_obj.file_id)
-    file_bytes = await tg_file.download_as_bytearray()
+    file_bytes = await _download_tg_file(tg_file)
     filename = unquote(getattr(file_obj, "file_name", None) or tg_file.file_path.split("/")[-1])
 
     if OPENAI_API_KEY and filename.upper().startswith("DOC") and filename.lower().endswith(".pdf"):
