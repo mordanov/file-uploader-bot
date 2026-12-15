@@ -69,7 +69,9 @@ MAX_FILE_BYTES = 100 * 1024 * 1024
 async def _download_tg_file(tg_file) -> bytes:
     """Download via aiohttp to avoid httpx encoding ':' as '%3A' in local-server paths."""
     if TG_LOCAL_SERVER:
-        url = f"{TG_LOCAL_SERVER.rstrip('/')}/file/bot{BOT_TOKEN}/{tg_file.file_path}"
+        fp = tg_file.file_path
+        # Local Bot API returns full URLs; fall back to constructing one for relative paths.
+        url = fp if fp.startswith("http") else f"{TG_LOCAL_SERVER.rstrip('/')}/file/bot{BOT_TOKEN}/{fp}"
         async with aiohttp.ClientSession() as session:
             async with session.get(url) as resp:
                 resp.raise_for_status()
