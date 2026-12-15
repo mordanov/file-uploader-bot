@@ -3,7 +3,7 @@ import logging
 import mimetypes
 import aiohttp
 from urllib.parse import unquote
-from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram import BotCommand, InlineKeyboardButton, InlineKeyboardMarkup, Update
 from telegram.ext import (
     ApplicationBuilder,
     CallbackQueryHandler,
@@ -231,7 +231,14 @@ def _split_text(text: str, limit: int = 4096) -> list[str]:
     return chunks
 
 
+_BOT_COMMANDS = [
+    BotCommand("language", "Set translation language (e.g. /language en)"),
+    BotCommand("search", "Search Gmail inbox (e.g. /search invoice)"),
+]
+
+
 async def _post_init(app) -> None:
+    await app.bot.set_my_commands(_BOT_COMMANDS)
     app.bot_data["config"] = CONFIG
     if CONFIG.gmail and CONFIG.database_url:
         from db import create_pool, init_db
