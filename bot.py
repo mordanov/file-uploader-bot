@@ -68,15 +68,25 @@ MAX_FILE_BYTES = 100 * 1024 * 1024
 
 async def _download_tg_file(tg_file) -> bytes:
     """Download via aiohttp to avoid httpx encoding ':' as '%3A' in local-server paths."""
+    fp = tg_file.file_path
     if TG_LOCAL_SERVER:
-        fp = tg_file.file_path
         # Local Bot API returns full URLs; fall back to constructing one for relative paths.
         url = fp if fp.startswith("http") else f"{TG_LOCAL_SERVER.rstrip('/')}/file/bot{BOT_TOKEN}/{fp}"
-        async with aiohttp.ClientSession() as session:
-            async with session.get(url) as resp:
-                resp.raise_for_status()
-                return await resp.read()
-    return bytes(await tg_file.download_as_bytearray())
+        try:
+            async with aiohttp.ClientSession() as session:
+                async with session.get(url) as resp:
+                    resp.raise_for_status()
+                    return await resp.read()
+        except aiohttp.ClientResponseError as exc:
+            if exc.status != 404:
+                raise
+            logger.warning("Local Bot API returned 404 for %s, falling back to official API", url)
+    # Official API fallback (safe for voice/audio which are always < 20 MB)
+    official_url = f"https://api.telegram.org/file/bot{BOT_TOKEN}/{fp}"
+    async with aiohttp.ClientSession() as session:
+        async with session.get(official_url) as resp:
+            resp.raise_for_status()
+            return await resp.read()
 
 
 async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
