@@ -93,7 +93,7 @@ def test_document_over_20_mb_reaches_archive(monkeypatch):
     monkeypatch.setattr(bot.aiohttp, "ClientSession", Session)
 
     update = NS(message=FakeMessage(document=document))
-    asyncio.run(bot.handle_channel_post(update, NS(bot=telegram)))
+    asyncio.run(bot.handle_channel_post(update, NS(bot=telegram, application=NS(bot_data={}))))
 
     assert upload["url"] == "https://archive.example/upload"
     assert upload["headers"] == {"X-API-Key": "test-archive-key"}
@@ -121,6 +121,12 @@ def test_local_server_url_is_used_for_polling_and_downloads(monkeypatch):
 
         def base_file_url(self, url):
             configured["base_file_url"] = url
+            return self
+
+        def post_init(self, fn):
+            return self
+
+        def post_shutdown(self, fn):
             return self
 
         def build(self):

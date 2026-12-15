@@ -3,8 +3,15 @@ import logging
 import mimetypes
 import aiohttp
 from urllib.parse import unquote
-from telegram import Update
-from telegram.ext import ApplicationBuilder, MessageHandler, filters, ContextTypes
+from telegram import InlineKeyboardButton, InlineKeyboardMarkup, Update
+from telegram.ext import (
+    ApplicationBuilder,
+    CallbackQueryHandler,
+    CommandHandler,
+    ContextTypes,
+    MessageHandler,
+    filters,
+)
 from dotenv import load_dotenv
 
 from config import load_config
@@ -22,6 +29,8 @@ ARCHIVE_FOLDER_ID = CONFIG.archive_folder_id
 ARCHIVE_API_KEY = CONFIG.archive_api_key
 OPENAI_API_KEY = CONFIG.openai_api_key
 TG_LOCAL_SERVER = CONFIG.tg_local_server
+
+_LANGUAGE_LABELS = {"en": "🇬🇧 English", "ru": "🇷🇺 Русский", "es": "🇪🇸 Español"}
 
 
 async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
@@ -93,6 +102,12 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not msg:
         return
 
+    # Initialize language from Telegram's language_code for new chats
+    pool = context.application.bot_data.get("db_pool")
+    if pool and msg.from_user:
+        from db import ensure_chat_language
+        await ensure_chat_language(pool, msg.chat_id, msg.from_user.language_code)
+
     audio = voice.audio_attachment(msg)
     if audio:
         await handle_audio(msg, audio, context)
@@ -144,6 +159,107 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
                 await context.bot.send_message(chat_id=msg.chat_id, text=f"✓ {filename} saved to archive")
 
 
+async def cmd_language(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    pool = context.application.bot_data.get("db_pool")
+    if not pool:
+        await update.message.reply_text("Language settings require Gmail integration to be enabled.")
+        return
+    # /language en  or  /language ru  or  /language es
+    if context.args:
+        lang = context.args[0].lower()
+        if lang not in _LANGUAGE_LABELS:
+            await update.message.reply_text(f"Unsupported language. Use: {', '.join(_LANGUAGE_LABELS)}")
+            return
+        from db import set_chat_language
+        await set_chat_language(pool, update.message.chat_id, lang)
+        await update.message.reply_text(f"Translation language set to {_LANGUAGE_LABELS[lang]}.")
+        return
+    from db import get_chat_language
+    current = await get_chat_language(pool, update.message.chat_id) or "ru"
+    keyboard = [[InlineKeyboardButton(label, callback_data=f"lang:{code}")] for code, label in _LANGUAGE_LABELS.items()]
+    await update.message.reply_text(
+        f"Current language: {_LANGUAGE_LABELS.get(current, current)}\nSelect a new language:",
+        reply_markup=InlineKeyboardMarkup(keyboard),
+    )
+
+
+async def handle_language_callback(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    query = update.callback_query
+    await query.answer()
+    language = query.data.split(":", 1)[1]
+    if language not in _LANGUAGE_LABELS:
+        await query.edit_message_text("Unknown language.")
+        return
+    pool = context.application.bot_data.get("db_pool")
+    if pool:
+        from db import set_chat_language
+        await set_chat_language(pool, query.message.chat_id, language)
+    label = _LANGUAGE_LABELS[language]
+    await query.edit_message_text(f"Translation language set to {label}.")
+
+
+async def cmd_gmail_search(update: Update, context: ContextTypes.DEFAULT_TYPE) -> None:
+    if not CONFIG.gmail or not CONFIG.gmail.mcp_enabled:
+        await update.message.reply_text("Gmail search is not enabled.")
+        return
+    query = " ".join(context.args or [])
+    if not query:
+        await update.message.reply_text("Usage: /search <query>")
+        return
+
+    await update.message.reply_text("🔍 Searching…")
+    try:
+        from gmail_mcp import handle_search
+        results = await handle_search(query, CONFIG)
+    except Exception as e:
+        logger.exception("Gmail search failed")
+        await update.message.reply_text(f"⚠️ Search failed: {e}")
+        return
+
+    for result in results:
+        for chunk in _split_text(result):
+            await update.message.reply_text(chunk)
+
+
+def _split_text(text: str, limit: int = 4096) -> list[str]:
+    if len(text) <= limit:
+        return [text]
+    chunks = []
+    while text:
+        chunks.append(text[:limit])
+        text = text[limit:]
+    return chunks
+
+
+async def _post_init(app) -> None:
+    app.bot_data["config"] = CONFIG
+    if CONFIG.gmail and CONFIG.database_url:
+        from db import create_pool, init_db
+        pool = await create_pool(CONFIG.database_url)
+        await init_db(pool)
+        app.bot_data["db_pool"] = pool
+        logger.info("Database pool initialized")
+
+        from gmail_polling import gmail_poll_job
+        app.job_queue.run_repeating(
+            gmail_poll_job,
+            interval=CONFIG.gmail.poll_interval_seconds,
+            first=10,
+        )
+        logger.info(
+            "Gmail polling scheduled every %ds for %d account(s)",
+            CONFIG.gmail.poll_interval_seconds,
+            len(CONFIG.gmail.accounts),
+        )
+
+
+async def _post_shutdown(app) -> None:
+    pool = app.bot_data.get("db_pool")
+    if pool:
+        await pool.close()
+        logger.info("Database pool closed")
+
+
 def main():
     builder = ApplicationBuilder().token(BOT_TOKEN)
     if TG_LOCAL_SERVER:
@@ -151,7 +267,15 @@ def main():
         builder = builder.base_url(f"{base_url}/bot").base_file_url(f"{base_url}/file/bot")
     else:
         logger.warning("TG_LOCAL_SERVER is not set; Telegram Bot API limits downloads to 20 MB")
-    app = builder.build()
+    app = (
+        builder
+        .post_init(_post_init)
+        .post_shutdown(_post_shutdown)
+        .build()
+    )
+    app.add_handler(CommandHandler("language", cmd_language))
+    app.add_handler(CommandHandler("search", cmd_gmail_search))
+    app.add_handler(CallbackQueryHandler(handle_language_callback, pattern=r"^lang:"))
     app.add_handler(MessageHandler(filters.ChatType.GROUPS, handle_channel_post))
     app.run_polling()
 
