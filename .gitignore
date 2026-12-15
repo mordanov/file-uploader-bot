@@ -7,3 +7,4 @@ venv/
 *.session
 *.session-journal
 *.done
+.DS_Store

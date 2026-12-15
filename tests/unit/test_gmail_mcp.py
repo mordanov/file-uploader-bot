@@ -167,13 +167,13 @@ async def test_refresh_token_not_sent_to_openai():
 async def test_handle_search_covers_both_mailboxes():
     cfg = _make_config()
     acc1 = _make_account("vera", "v@t.com")
-    acc2 = _make_account("tamara", "t@t.com")
+    acc2 = _make_account("taisia", "t@t.com")
     cfg.gmail.accounts = [acc1, acc2]
 
     with patch("gmail_mcp._run_search_for_account", new_callable=AsyncMock) as mock_search:
         mock_search.side_effect = [
             "Result from vera",
-            "Result from tamara",
+            "Result from taisia",
         ]
         results = await gmail_mcp.handle_search("find email", cfg)
 
@@ -185,14 +185,14 @@ async def test_handle_search_covers_both_mailboxes():
 async def test_handle_search_returns_error_when_one_mailbox_fails():
     cfg = _make_config()
     acc1 = _make_account("vera", "v@t.com")
-    acc2 = _make_account("tamara", "t@t.com")
+    acc2 = _make_account("taisia", "t@t.com")
     cfg.gmail.accounts = [acc1, acc2]
 
     with patch("gmail_mcp._run_search_for_account", new_callable=AsyncMock) as mock_search:
-        mock_search.side_effect = [Exception("network error"), "Result from tamara"]
+        mock_search.side_effect = [Exception("network error"), "Result from taisia"]
         results = await gmail_mcp.handle_search("find email", cfg)
 
     # Both mailboxes attempted; partial failure surfaced in result
     assert len(results) == 2
-    assert any("tamara" in r or "Result" in r for r in results)
+    assert any("taisia" in r or "Result" in r for r in results)
     assert any("error" in r.lower() or "unavailable" in r.lower() or "vera" in r.lower() for r in results)

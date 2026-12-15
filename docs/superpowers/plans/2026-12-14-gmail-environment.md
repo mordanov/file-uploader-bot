@@ -122,13 +122,13 @@ def gmail_env(**overrides: str) -> dict[str, str]:
             "@localhost:5432/file_uploader_bot"
         ),
         "GMAIL_ENABLED": "true",
-        "GMAIL_ACCOUNTS": "vera,tamara",
+        "GMAIL_ACCOUNTS": "vera,taisia",
         "GMAIL_CLIENT_ID": "test-client-id",
         "GMAIL_CLIENT_SECRET": "test-client-secret",
         "GMAIL_VERA_EMAIL": "vera@example.test",
         "GMAIL_VERA_REFRESH_TOKEN": "vera-refresh-secret",
-        "GMAIL_TAMARA_EMAIL": "tamara@example.test",
-        "GMAIL_TAMARA_REFRESH_TOKEN": "tamara-refresh-secret",
+        "GMAIL_TAISIA_EMAIL": "taisia@example.test",
+        "GMAIL_TAISIA_REFRESH_TOKEN": "taisia-refresh-secret",
         "GMAIL_POLL_INTERVAL_SECONDS": "60",
         "GMAIL_NOTIFICATION_CHAT_ID": "-1001234567890",
         "GMAIL_MCP_ENABLED": "true",
@@ -154,18 +154,18 @@ def test_loads_two_independent_gmail_accounts():
     assert config.gmail is not None
     assert [account.mailbox_id for account in config.gmail.accounts] == [
         "vera",
-        "tamara",
+        "taisia",
     ]
     assert [account.email for account in config.gmail.accounts] == [
         "vera@example.test",
-        "tamara@example.test",
+        "taisia@example.test",
     ]
     assert config.gmail.poll_interval_seconds == 60
     assert config.gmail.notification_chat_id == -1001234567890
     rendered = repr(config)
     assert "test-client-secret" not in rendered
     assert "vera-refresh-secret" not in rendered
-    assert "tamara-refresh-secret" not in rendered
+    assert "taisia-refresh-secret" not in rendered
     assert "test-bot-token" not in rendered
     assert "password@localhost" not in rendered
 
@@ -175,7 +175,7 @@ def test_loads_two_independent_gmail_accounts():
     [
         ("GMAIL_ACCOUNTS", "vera,vera"),
         ("GMAIL_ACCOUNTS", "Vera"),
-        ("GMAIL_ACCOUNTS", "vera,tamara-two"),
+        ("GMAIL_ACCOUNTS", "vera,taisia-two"),
         ("GMAIL_ENABLED", "sometimes"),
         ("GMAIL_POLL_INTERVAL_SECONDS", "0"),
         ("GMAIL_NOTIFICATION_CHAT_ID", "not-a-chat-id"),
@@ -202,8 +202,8 @@ def test_rejects_invalid_gmail_configuration(name: str, value: str):
         "GMAIL_CLIENT_SECRET",
         "GMAIL_VERA_EMAIL",
         "GMAIL_VERA_REFRESH_TOKEN",
-        "GMAIL_TAMARA_EMAIL",
-        "GMAIL_TAMARA_REFRESH_TOKEN",
+        "GMAIL_TAISIA_EMAIL",
+        "GMAIL_TAISIA_REFRESH_TOKEN",
         "GMAIL_NOTIFICATION_CHAT_ID",
     ],
 )
@@ -218,7 +218,7 @@ def test_reports_missing_gmail_setting_without_exposing_secrets(missing: str):
     assert missing in message
     assert "test-client-secret" not in message
     assert "vera-refresh-secret" not in message
-    assert "tamara-refresh-secret" not in message
+    assert "taisia-refresh-secret" not in message
 
 
 def test_mcp_url_is_not_required_when_mcp_is_disabled():
@@ -234,7 +234,7 @@ def test_mcp_url_is_not_required_when_mcp_is_disabled():
 
 def test_rejects_duplicate_mailbox_email_addresses():
     with pytest.raises(ConfigError, match="must be unique"):
-        load_config(gmail_env(GMAIL_TAMARA_EMAIL="vera@example.test"))
+        load_config(gmail_env(GMAIL_TAISIA_EMAIL="vera@example.test"))
 ```
 
 - [ ] **Step 2: Run the boundary tests and confirm the contract is not implemented**
@@ -552,15 +552,15 @@ DATABASE_URL=
 
 # Gmail feature switch and OAuth client
 GMAIL_ENABLED=false
-GMAIL_ACCOUNTS=vera,tamara
+GMAIL_ACCOUNTS=vera,taisia
 GMAIL_CLIENT_ID=
 GMAIL_CLIENT_SECRET=
 
 # One email + refresh-token pair per ID listed in GMAIL_ACCOUNTS
 GMAIL_VERA_EMAIL=
 GMAIL_VERA_REFRESH_TOKEN=
-GMAIL_TAMARA_EMAIL=
-GMAIL_TAMARA_REFRESH_TOKEN=
+GMAIL_TAISIA_EMAIL=
+GMAIL_TAISIA_REFRESH_TOKEN=
 
 # Gmail delivery and polling
 GMAIL_POLL_INTERVAL_SECONDS=60
@@ -641,8 +641,8 @@ def test_file_uploader_bot_maps_all_gmail_environment_variables():
         "GMAIL_CLIENT_SECRET",
         "GMAIL_VERA_EMAIL",
         "GMAIL_VERA_REFRESH_TOKEN",
-        "GMAIL_TAMARA_EMAIL",
-        "GMAIL_TAMARA_REFRESH_TOKEN",
+        "GMAIL_TAISIA_EMAIL",
+        "GMAIL_TAISIA_REFRESH_TOKEN",
         "GMAIL_POLL_INTERVAL_SECONDS",
         "GMAIL_NOTIFICATION_CHAT_ID",
         "GMAIL_MCP_ENABLED",
@@ -727,13 +727,13 @@ Replace the service with this equivalent:
       TG_LOCAL_SERVER: http://telegram-bot-api:8081
       DATABASE_URL: postgresql+asyncpg://${FILE_UPLOADER_BOT_POSTGRES_USER:-file_uploader_bot_user}:${FILE_UPLOADER_BOT_POSTGRES_PASSWORD:-change-me-file-uploader-bot-db}@recipes-db:5432/${FILE_UPLOADER_BOT_POSTGRES_DB:-file_uploader_bot}
       GMAIL_ENABLED: ${FILE_UPLOADER_BOT_GMAIL_ENABLED:-false}
-      GMAIL_ACCOUNTS: ${FILE_UPLOADER_BOT_GMAIL_ACCOUNTS:-vera,tamara}
+      GMAIL_ACCOUNTS: ${FILE_UPLOADER_BOT_GMAIL_ACCOUNTS:-vera,taisia}
       GMAIL_CLIENT_ID: ${FILE_UPLOADER_BOT_GMAIL_CLIENT_ID:-}
       GMAIL_CLIENT_SECRET: ${FILE_UPLOADER_BOT_GMAIL_CLIENT_SECRET:-}
       GMAIL_VERA_EMAIL: ${FILE_UPLOADER_BOT_GMAIL_VERA_EMAIL:-}
       GMAIL_VERA_REFRESH_TOKEN: ${FILE_UPLOADER_BOT_GMAIL_VERA_REFRESH_TOKEN:-}
-      GMAIL_TAMARA_EMAIL: ${FILE_UPLOADER_BOT_GMAIL_TAMARA_EMAIL:-}
-      GMAIL_TAMARA_REFRESH_TOKEN: ${FILE_UPLOADER_BOT_GMAIL_TAMARA_REFRESH_TOKEN:-}
+      GMAIL_TAISIA_EMAIL: ${FILE_UPLOADER_BOT_GMAIL_TAISIA_EMAIL:-}
+      GMAIL_TAISIA_REFRESH_TOKEN: ${FILE_UPLOADER_BOT_GMAIL_TAISIA_REFRESH_TOKEN:-}
       GMAIL_POLL_INTERVAL_SECONDS: ${FILE_UPLOADER_BOT_GMAIL_POLL_INTERVAL_SECONDS:-60}
       GMAIL_NOTIFICATION_CHAT_ID: ${FILE_UPLOADER_BOT_GMAIL_NOTIFICATION_CHAT_ID:-}
       GMAIL_MCP_ENABLED: ${FILE_UPLOADER_BOT_GMAIL_MCP_ENABLED:-true}
@@ -787,13 +787,13 @@ FILE_UPLOADER_BOT_POSTGRES_USER=file_uploader_bot_user
 FILE_UPLOADER_BOT_POSTGRES_PASSWORD=
 
 FILE_UPLOADER_BOT_GMAIL_ENABLED=false
-FILE_UPLOADER_BOT_GMAIL_ACCOUNTS=vera,tamara
+FILE_UPLOADER_BOT_GMAIL_ACCOUNTS=vera,taisia
 FILE_UPLOADER_BOT_GMAIL_CLIENT_ID=
 FILE_UPLOADER_BOT_GMAIL_CLIENT_SECRET=
 FILE_UPLOADER_BOT_GMAIL_VERA_EMAIL=
 FILE_UPLOADER_BOT_GMAIL_VERA_REFRESH_TOKEN=
-FILE_UPLOADER_BOT_GMAIL_TAMARA_EMAIL=
-FILE_UPLOADER_BOT_GMAIL_TAMARA_REFRESH_TOKEN=
+FILE_UPLOADER_BOT_GMAIL_TAISIA_EMAIL=
+FILE_UPLOADER_BOT_GMAIL_TAISIA_REFRESH_TOKEN=
 FILE_UPLOADER_BOT_GMAIL_POLL_INTERVAL_SECONDS=60
 FILE_UPLOADER_BOT_GMAIL_NOTIFICATION_CHAT_ID=
 FILE_UPLOADER_BOT_GMAIL_MCP_ENABLED=true
@@ -819,8 +819,8 @@ expected = {
     "FILE_UPLOADER_BOT_GMAIL_CLIENT_SECRET",
     "FILE_UPLOADER_BOT_GMAIL_VERA_EMAIL",
     "FILE_UPLOADER_BOT_GMAIL_VERA_REFRESH_TOKEN",
-    "FILE_UPLOADER_BOT_GMAIL_TAMARA_EMAIL",
-    "FILE_UPLOADER_BOT_GMAIL_TAMARA_REFRESH_TOKEN",
+    "FILE_UPLOADER_BOT_GMAIL_TAISIA_EMAIL",
+    "FILE_UPLOADER_BOT_GMAIL_TAISIA_REFRESH_TOKEN",
     "FILE_UPLOADER_BOT_GMAIL_POLL_INTERVAL_SECONDS",
     "FILE_UPLOADER_BOT_GMAIL_NOTIFICATION_CHAT_ID",
     "FILE_UPLOADER_BOT_GMAIL_MCP_ENABLED",

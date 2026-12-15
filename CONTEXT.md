@@ -5,7 +5,7 @@ This context is the Telegram-based file archive bot, extended with private Gmail
 ## Language
 
 **Mailbox ID**:
-A stable lowercase identifier such as `vera` or `tamara` that names a configured Gmail mailbox independently of its email address.
+A stable lowercase identifier such as `vera` or `taisia` that names a configured Gmail mailbox independently of its email address.
 _Avoid_: account index, mailbox number
 
 **Notification chat**:

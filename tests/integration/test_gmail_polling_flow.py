@@ -202,7 +202,7 @@ async def test_one_mailbox_failure_does_not_stop_second():
     pool = _make_pool()
     config = _make_config()
     acc2 = MagicMock()
-    acc2.mailbox_id = "tamara"
+    acc2.mailbox_id = "taisia"
     acc2.email = "t@t.com"
     acc2.refresh_token = "refresh2"
     config.gmail.accounts = [config.gmail.accounts[0], acc2]

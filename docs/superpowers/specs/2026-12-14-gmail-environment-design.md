@@ -10,7 +10,7 @@ The feature remains part of the current Telegram service. The design introduces 
 
 - The bot reads bare runtime variables such as `GMAIL_ENABLED`; `web-folders` supplies them from `FILE_UPLOADER_BOT_*` variables in its shared `.env`.
 - Gmail OAuth refresh tokens are direct environment secrets, with one variable per mailbox.
-- The initial mailboxes use stable IDs `vera` and `tamara`.
+- The initial mailboxes use stable IDs `vera` and `taisia`.
 - All forwarded email and Gmail search access are restricted to one `GMAIL_NOTIFICATION_CHAT_ID`.
 - Gmail search is invoked explicitly with `/gmail <query>`.
 - The bot uses the shared PostgreSQL 18 service in `web-folders`, with a dedicated `file_uploader_bot` database and role.
@@ -38,13 +38,13 @@ These are read by the bot process and belong in the bot's local `.env`. The prod
 | `OPENAI_MODEL` | When Gmail is enabled | Model identifier | Shared Gmail translation/search model |
 | `DATABASE_URL` | When Gmail is enabled | PostgreSQL URL | Persistent Gmail and Telegram language state |
 | `GMAIL_ENABLED` | Optional | `false` | Master Gmail feature switch |
-| `GMAIL_ACCOUNTS` | When Gmail is enabled | `vera,tamara` | Comma-separated stable mailbox IDs |
+| `GMAIL_ACCOUNTS` | When Gmail is enabled | `vera,taisia` | Comma-separated stable mailbox IDs |
 | `GMAIL_CLIENT_ID` | When Gmail is enabled | OAuth client ID | Shared Google OAuth client |
 | `GMAIL_CLIENT_SECRET` | When Gmail is enabled | Secret | Shared Google OAuth client secret |
 | `GMAIL_VERA_EMAIL` | When `vera` is configured | Email address | Vera mailbox identity |
 | `GMAIL_VERA_REFRESH_TOKEN` | When `vera` is configured | Secret | Vera user-delegated refresh token |
-| `GMAIL_TAMARA_EMAIL` | When `tamara` is configured | Email address | Tamara mailbox identity |
-| `GMAIL_TAMARA_REFRESH_TOKEN` | When `tamara` is configured | Secret | Tamara user-delegated refresh token |
+| `GMAIL_TAISIA_EMAIL` | When `taisia` is configured | Email address | Taisia mailbox identity |
+| `GMAIL_TAISIA_REFRESH_TOKEN` | When `taisia` is configured | Secret | Taisia user-delegated refresh token |
 | `GMAIL_POLL_INTERVAL_SECONDS` | Optional | `60` | INBOX polling interval |
 | `GMAIL_NOTIFICATION_CHAT_ID` | When Gmail is enabled | Telegram chat ID | Sole email delivery and Gmail search chat |
 | `GMAIL_MCP_ENABLED` | Optional | `true` | Enables `/gmail` natural-language search |
@@ -70,8 +70,8 @@ These belong in `web-folders/.env` and retain the existing service prefix:
 | `FILE_UPLOADER_BOT_GMAIL_CLIENT_SECRET` | `GMAIL_CLIENT_SECRET` |
 | `FILE_UPLOADER_BOT_GMAIL_VERA_EMAIL` | `GMAIL_VERA_EMAIL` |
 | `FILE_UPLOADER_BOT_GMAIL_VERA_REFRESH_TOKEN` | `GMAIL_VERA_REFRESH_TOKEN` |
-| `FILE_UPLOADER_BOT_GMAIL_TAMARA_EMAIL` | `GMAIL_TAMARA_EMAIL` |
-| `FILE_UPLOADER_BOT_GMAIL_TAMARA_REFRESH_TOKEN` | `GMAIL_TAMARA_REFRESH_TOKEN` |
+| `FILE_UPLOADER_BOT_GMAIL_TAISIA_EMAIL` | `GMAIL_TAISIA_EMAIL` |
+| `FILE_UPLOADER_BOT_GMAIL_TAISIA_REFRESH_TOKEN` | `GMAIL_TAISIA_REFRESH_TOKEN` |
 | `FILE_UPLOADER_BOT_GMAIL_POLL_INTERVAL_SECONDS` | `GMAIL_POLL_INTERVAL_SECONDS` |
 | `FILE_UPLOADER_BOT_GMAIL_NOTIFICATION_CHAT_ID` | `GMAIL_NOTIFICATION_CHAT_ID` |
 | `FILE_UPLOADER_BOT_GMAIL_MCP_ENABLED` | `GMAIL_MCP_ENABLED` |
@@ -153,7 +153,7 @@ Configuration tests must cover:
 - Redaction of secret values from validation and logs.
 - PostgreSQL checkpoint and deduplication persistence across restarts.
 - First-run baseline without historical forwarding.
-- Separate token refresh for `vera` and `tamara`.
+- Separate token refresh for `vera` and `taisia`.
 - Production Compose mapping from every `FILE_UPLOADER_BOT_*` variable.
 
 Normal automated tests use fakes and never require real OAuth or Telegram credentials.

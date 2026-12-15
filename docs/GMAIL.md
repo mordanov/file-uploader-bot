@@ -42,7 +42,7 @@ All settings are loaded from environment variables. See `.env.example` for a ful
 | `BOT_TOKEN` | Telegram bot token from BotFather |
 | `DATABASE_URL` | PostgreSQL connection URL (`postgresql://...`) |
 | `GMAIL_ENABLED` | `true` to enable Gmail features |
-| `GMAIL_ACCOUNTS` | Comma-separated mailbox IDs, e.g. `vera,tamara` |
+| `GMAIL_ACCOUNTS` | Comma-separated mailbox IDs, e.g. `vera,taisia` |
 | `GMAIL_CLIENT_ID` | OAuth 2.0 client ID |
 | `GMAIL_CLIENT_SECRET` | OAuth 2.0 client secret |
 | `GMAIL_<ID>_EMAIL` | Email address for each mailbox ID |
@@ -66,7 +66,7 @@ All settings are loaded from environment variables. See `.env.example` for a ful
 
 To add a new mailbox:
 
-1. Add its ID to `GMAIL_ACCOUNTS` (e.g. `vera,tamara,new_id`).
+1. Add its ID to `GMAIL_ACCOUNTS` (e.g. `vera,taisia,new_id`).
 2. Add the corresponding variables to `.env`:
    ```dotenv
    GMAIL_NEW_ID_EMAIL=new@example.com
