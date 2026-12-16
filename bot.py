@@ -69,6 +69,8 @@ async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
 MB = 1024 * 1024
 MAX_FILE_BYTES = 100 * MB
 MAX_AUDIO_BYTES = 25 * MB  # OpenAI transcription upload limit
+# The local Bot API server answers getFile only after fetching the whole file from Telegram.
+GET_FILE_TIMEOUT = 900
 
 
 async def _download_tg_file(tg_file) -> bytes:
@@ -102,7 +104,7 @@ async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
         return
     try:
         started = time.monotonic()
-        tg_file = await context.bot.get_file(audio.file_id)
+        tg_file = await context.bot.get_file(audio.file_id, read_timeout=GET_FILE_TIMEOUT)
         data = await _download_tg_file(tg_file)
         filename = getattr(audio, "file_name", None) or tg_file.file_path.split("/")[-1]
         logger.info("Audio downloaded: %s (%.1f MB) in %.1fs", filename, len(data) / MB, time.monotonic() - started)
@@ -160,8 +162,13 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
         return
 
     started = time.monotonic()
-    tg_file = await context.bot.get_file(file_obj.file_id)
-    file_bytes = await _download_tg_file(tg_file)
+    try:
+        tg_file = await context.bot.get_file(file_obj.file_id, read_timeout=GET_FILE_TIMEOUT)
+        file_bytes = await _download_tg_file(tg_file)
+    except Exception as e:
+        logger.exception("File download failed")
+        await context.bot.send_message(chat_id=msg.chat_id, text=f"⚠️ Не удалось получить файл: {e}")
+        return
     filename = unquote(getattr(file_obj, "file_name", None) or tg_file.file_path.split("/")[-1])
     logger.info("File downloaded: %s (%.1f MB) in %.1fs", filename, len(file_bytes) / MB, time.monotonic() - started)
 

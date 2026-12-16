@@ -9,7 +9,7 @@ class FakeBot:
         self.payload = payload
         self.messages = []
 
-    async def get_file(self, file_id):
+    async def get_file(self, file_id, **kwargs):
         async def download():
             return bytearray(self.payload)
 
