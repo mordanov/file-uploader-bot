@@ -56,6 +56,23 @@ def test_audio_over_20_mb_reaches_transcription(monkeypatch):
     assert msg.replies == ["🇪🇸 Оригинал:\nhola\n\n🇷🇺 Перевод:\nпривет"]
 
 
+def test_audio_over_25_mb_is_rejected_with_clear_message(monkeypatch):
+    telegram = FakeBot()
+    audio = NS(file_id="huge.mp3", file_name="huge.mp3", file_size=30 * 1024 * 1024)
+    msg = FakeMessage()
+
+    async def fail(*args, **kwargs):
+        raise AssertionError("must not download or transcribe oversized audio")
+
+    monkeypatch.setattr(telegram, "get_file", fail)
+    monkeypatch.setattr(bot.voice, "transcribe", fail)
+
+    asyncio.run(bot.handle_audio(msg, audio, NS(bot=telegram)))
+
+    assert len(msg.replies) == 1
+    assert "30.0 МБ" in msg.replies[0] and "25 МБ" in msg.replies[0]
+
+
 def test_document_over_20_mb_reaches_archive(monkeypatch):
     document = NS(
         file_id="large-document",

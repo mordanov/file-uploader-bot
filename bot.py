@@ -2,6 +2,7 @@ import asyncio
 import base64
 import logging
 import mimetypes
+import time
 from pathlib import Path
 import aiohttp
 from urllib.parse import unquote
@@ -65,7 +66,9 @@ async def ocr_pdf_name(pdf_bytes: bytes) -> str | None:
         return None
 
 
-MAX_FILE_BYTES = 100 * 1024 * 1024
+MB = 1024 * 1024
+MAX_FILE_BYTES = 100 * MB
+MAX_AUDIO_BYTES = 25 * MB  # OpenAI transcription upload limit
 
 
 async def _download_tg_file(tg_file) -> bytes:
@@ -88,27 +91,39 @@ async def handle_audio(msg, audio, context: ContextTypes.DEFAULT_TYPE):
     if not OPENAI_API_KEY:
         await msg.reply_text("⚠️ OPENAI_API_KEY не задан — расшифровка недоступна")
         return
-    if (audio.file_size or 0) > MAX_FILE_BYTES:
-        await msg.reply_text("⚠️ Файл больше 100 МБ и не может быть обработан")
+    size = audio.file_size or 0
+    logger.info("Audio received: chat=%s name=%s size=%.1f MB", msg.chat_id, getattr(audio, "file_name", None), size / MB)
+    if size > MAX_AUDIO_BYTES:
+        logger.warning("Audio rejected: %.1f MB exceeds the %d MB transcription limit", size / MB, MAX_AUDIO_BYTES // MB)
+        await msg.reply_text(
+            f"⚠️ Аудио слишком большое: {size / MB:.1f} МБ. "
+            f"Максимальный размер для расшифровки — {MAX_AUDIO_BYTES // MB} МБ."
+        )
         return
     try:
+        started = time.monotonic()
         tg_file = await context.bot.get_file(audio.file_id)
         data = await _download_tg_file(tg_file)
         filename = getattr(audio, "file_name", None) or tg_file.file_path.split("/")[-1]
+        logger.info("Audio downloaded: %s (%.1f MB) in %.1fs", filename, len(data) / MB, time.monotonic() - started)
 
         from openai import AsyncOpenAI
         client = AsyncOpenAI(api_key=OPENAI_API_KEY)
+        started = time.monotonic()
         transcript = await voice.transcribe(client, data, filename)
+        logger.info("Audio transcribed: %s (%d chars) in %.1fs", filename, len(transcript or ""), time.monotonic() - started)
         if not transcript:
+            logger.warning("Audio %s: empty transcript", filename)
             await msg.reply_text("⚠️ Не удалось распознать речь")
             return
+        started = time.monotonic()
         translation = await voice.translate_ru(client, transcript)
+        logger.info("Audio translated: %s (%d chars) in %.1fs", filename, len(translation or ""), time.monotonic() - started)
     except Exception as e:
         logger.exception("Audio processing failed")
         await msg.reply_text(f"⚠️ Ошибка обработки аудио: {e}")
         return
 
-    logger.info("Transcribed %s (%d chars)", filename, len(transcript))
     text = f"🇪🇸 Оригинал:\n{transcript}\n\n🇷🇺 Перевод:\n{translation}"
     for chunk in voice.split_message(text):
         await msg.reply_text(chunk)
@@ -137,14 +152,18 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
     if not file_obj:
         return
 
-    if getattr(file_obj, "file_size", 0) > MAX_FILE_BYTES:
-        logger.warning("File too large (%s bytes), skipping", getattr(file_obj, "file_size", "?"))
+    size = getattr(file_obj, "file_size", 0) or 0
+    logger.info("File received: chat=%s name=%s size=%.1f MB", msg.chat_id, getattr(file_obj, "file_name", None), size / MB)
+    if size > MAX_FILE_BYTES:
+        logger.warning("File too large (%.1f MB, limit %d MB), skipping", size / MB, MAX_FILE_BYTES // MB)
         await context.bot.send_message(chat_id=msg.chat_id, text="⚠️ Размер файла слишком большой (более 100 MB) и не может быть загружен.")
         return
 
+    started = time.monotonic()
     tg_file = await context.bot.get_file(file_obj.file_id)
     file_bytes = await _download_tg_file(tg_file)
     filename = unquote(getattr(file_obj, "file_name", None) or tg_file.file_path.split("/")[-1])
+    logger.info("File downloaded: %s (%.1f MB) in %.1fs", filename, len(file_bytes) / MB, time.monotonic() - started)
 
     if OPENAI_API_KEY and filename.upper().startswith("DOC") and filename.lower().endswith(".pdf"):
         extracted = await ocr_pdf_name(bytes(file_bytes))
@@ -168,11 +187,14 @@ async def handle_channel_post(update: Update, context: ContextTypes.DEFAULT_TYPE
             mp.append(ARCHIVE_FOLDER_ID, {
                 "Content-Disposition": 'form-data; name="folder_id"',
             })
+        logger.info("Uploading %s (%.1f MB) to archive folder %s", filename, len(file_bytes) / MB, ARCHIVE_FOLDER_ID)
+        started = time.monotonic()
         async with session.post(ARCHIVE_URL, data=mp, headers=headers) as resp:
+            elapsed = time.monotonic() - started
             if resp.status >= 400:
-                logger.error("Upload failed: %s %s", resp.status, await resp.text())
+                logger.error("Upload failed: %s (HTTP %s, %.1fs) %s", filename, resp.status, elapsed, (await resp.text())[:500])
             else:
-                logger.info("Uploaded %s → %s (HTTP %s)", filename, ARCHIVE_FOLDER_ID, resp.status)
+                logger.info("Uploaded %s → %s (HTTP %s, %.1fs)", filename, ARCHIVE_FOLDER_ID, resp.status, elapsed)
                 await context.bot.send_message(chat_id=msg.chat_id, text=f"✓ {filename} saved to archive")
 
 
